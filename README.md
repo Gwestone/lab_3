@@ -1,57 +1,90 @@
-# LED Light Example
+# Lab 3: Smart Lightbulb with ESP RainMaker
 
-## Build and Flash firmware
+## Project Overview
 
-Follow the ESP RainMaker Documentation [Get Started](https://rainmaker.espressif.com/docs/get-started.html) section to build and flash this firmware. Just note the path of this example.
+This project implements a smart IoT-connected lightbulb using the **ESP RainMaker** ecosystem. It demonstrates core embedded systems concepts including hardware abstraction, cloud connectivity, state management, and the command-response framework.
 
-## What to expect in this example?
+The device can be controlled both locally via a physical button and remotely through the ESP RainMaker phone application or CLI. It supports power toggling, brightness adjustment, and color (Hue/Saturation) control.
 
-- This example uses the BOOT button and RGB LED on the ESP32-S2-Saola-1/ESP32-C3-DevKitC board to demonstrate a lightbulb.
-- The LED acts as a lightbulb with hue, saturation and brightness.
-- Pressing the BOOT button will toggle the power state of the lightbulb. This will also reflect on the phone app.
-- Toggling the button on the phone app should toggle the LED on your board, and also print messages like these on the ESP32-S2 monitor:
+## Hardware Requirements
 
+- **Microcontroller**: ESP32-S3 (configured for this laboratory)
+- **LED**: WS2812 Addressable RGB LED
+- **Local Control**: Boot Button
+- **GPIO Configuration**:
+  - **WS2812 LED GPIO**: 48
+  - **Boot Button GPIO**: 0
+
+## Key Features
+
+- **Dual Control Paths**: Seamless synchronization between local button presses and cloud-based commands.
+- **Rich State Control**:
+  - **Power**: Toggle ON/OFF.
+  - **Brightness**: 0% to 100% control.
+  - **Color**: Full Hue and Saturation control via HSV mapping.
+- **ESP RainMaker Integration**:
+  - **Wi-Fi Provisioning**: Easy setup via BLE and QR Code.
+  - **OTA Updates**: Remote firmware upgrade capability.
+  - **Insights**: Remote logging and diagnostics.
+  - **Scheduling & Scenes**: Cloud-side automation support.
+- **Command-Response Framework**: Demonstrates low-latency custom command handling outside the standard parameter system.
+
+## Setup and Installation
+
+### Prerequisites
+
+1. **ESP-IDF**: Ensure you have ESP-IDF v5.0 or later installed and configured.
+2. **ESP RainMaker Account**: Download the ESP RainMaker app (iOS/Android) and create an account.
+3. **CLI Tools**: (Optional) Install the [RainMaker CLI](https://rainmaker.espressif.com/docs/cli-setup) for advanced interaction.
+
+### Build and Flash
+
+1. Clone this repository to your local machine.
+2. Set the target to ESP32-S3:
+   ```bash
+   idf.py set-target esp32s3
+   ```
+3. Build the project:
+   ```bash
+   idf.py build
+   ```
+4. Flash the firmware and monitor the output:
+   ```bash
+   idf.py flash monitor
+   ```
+
+### Provisioning
+
+1. Upon first boot, the device enters provisioning mode.
+2. Scan the QR code printed in the serial monitor using the ESP RainMaker app.
+3. Follow the app instructions to connect the device to your Wi-Fi network.
+
+## Usage Guide
+
+### Local Interaction
+- **Single Press**: Toggles the lightbulb power state.
+- **Hold (3s)**: Resets Wi-Fi configuration.
+- **Hold (10s)**: Factory resets the device (erases all provisioning data).
+
+### Cloud Control
+- Use the ESP RainMaker app to adjust parameters like Power, Brightness, and Color.
+- The state on the app will update automatically if the physical button is pressed.
+
+### Command-Response Demo
+This assignment includes a custom command handler (`led_light_cmd_handler`) to demonstrate direct interaction.
+
+**Example CLI Command (Set Brightness to 50%):**
+```bash
+./rainmaker.py create_cmd_request --timeout 60 <node_id> 4096 '{"brightness":50}'
 ```
-I (16073) app_main: Received value = true for Lightbulb - power
-```
 
-- You may also try changing the hue, saturation and brightness from the phone app.
+## Project Structure
 
-### LED not working?
+- `app_main.c`: Initializes the RainMaker node, creates the lightbulb device, and registers callbacks for parameter updates and commands.
+- `app_driver.c`: Contains the hardware-specific driver logic for the LED and button, using the `led_indicator` and `iot_button` components.
+- `app_priv.h`: Defines private constants, default values, and function prototypes for the driver.
+- `partitions_4mb_optimised.csv`: Custom partition table optimized for OTA and NVS storage.
 
-The ESP32-S2-Saola-1 board has the RGB LED connected to GPIO 18. However, a few earlier boards may have it on GPIO 17. Please use `CONFIG_WS2812_LED_GPIO` to set the appropriate value.
+---
+**Lab 3 - Embedded Systems Assignment**
 
-### Reset to Factory
-
-Press and hold the BOOT button for more than 3 seconds to reset the board to factory defaults. You will have to provision the board again to use it.
-
-## Command Response
-
-This example also shows a demo for ESP RainMaker's command - response framework.
-
-### Registering Commands
-
-- Enable the command response framework using `CONFIG_ESP_RMAKER_CMD_RESP_ENABLE`
-- Register your command and a handler using `esp_rmaker_cmd_register(ESP_RMAKER_CMD_CUSTOM_START, ESP_RMAKER_USER_ROLE_PRIMARY_USER | ESP_RMAKER_USER_ROLE_SECONDARY_USER, led_light_cmd_handler, false, NULL);`
-    - This registers a command with id = `ESP_RMAKER_CMD_CUSTOM_START` (0x1000), which will be accessible to primary as well as secondary users (but not admin) and registers the function `led_light_cmd_handler` as the callback
-- Whenever the node receives a command with id = `ESP_RMAKER_CMD_CUSTOM_START` (0x1000), it calls `led_light_cmd_handler`.
-- The handler parses the data for brightness and on, calls `app_light_set_brightness()` or `app_light_set_power()` as per the data received and also sends the updated params via `esp_rmaker_param_update_and_report()`.
-- **Note that the command - response framework is independent of RainMaker params. This example is updating the RainMaker params just so that the state is consistent. Going ahead, some special commands will be added for param updates so that this additional call won't be required.
-
-### Sending Commands
-
-The [RainMaker CLI](https://rainmaker.espressif.com/docs/cli-setup) can be used for sending commands to the node. Once the user node association (preferably from phone apps) is done and you are logged in using CLI, execute these commands:
-
-
-```
-$ ./rainmaker.py  create_cmd_request --timeout 60 6055F97E2008 4096 '{"brightness":50}'
-Request Id: BK00t2QNe7oT12dBdh9f8X
-Status: success
-
-$ ./rainmaker.py get_cmd_requests BK00t2QNe7oT12dBdh9f8X                               
-Requests: [{'node_id': '6055F97E2008', 'request_id': 'BK00t2QNe7oT12dBdh9f8X', 'request_timestamp': 1685382006, 'status': 'in_progress', 'expiration_timestamp': 1685382066}]
-Total: 1
-
-$ ./rainmaker.py get_cmd_requests BK00t2QNe7oT12dBdh9f8X
-Requests: [{'node_id': '6055F97E2008', 'request_id': 'BK00t2QNe7oT12dBdh9f8X', 'request_timestamp': 1685382006, 'response_timestamp': 1685382039, 'response_data': {'status': 'success'}, 'status': 'success', 'device_status': 0, 'expiration_timestamp': 1685382066}]
-```
